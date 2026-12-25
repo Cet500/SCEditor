@@ -1,3 +1,7 @@
+Version 3.2.3-fork.5:
+	Insert product cards from the catalogue or by model and ID.
+	Edit existing cards and preview them with the host site template.
+
 Version 3.2.3-fork.4:
 	The BB codes menu inserts images, galleries, icons, article links,
 	FAQ pairs and statistics. Edit structured blocks with the keyboard,
