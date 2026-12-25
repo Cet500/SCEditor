@@ -1,7 +1,9 @@
 import * as dom from './dom.js';
 import * as utils from './utils.js';
 import defaultOptions from './defaultOptions.js';
-import defaultCommands, { editTable, notifyTableEdit } from './defaultCommands.js';
+import defaultCommands, {
+	editTable, notifyTableEdit
+} from './defaultCommands.js';
 import PluginManager from './PluginManager.js';
 import RangeHelper from './RangeHelper.js';
 import _tmpl from './templates.js';
@@ -825,7 +827,8 @@ export default function SCEditor(original, userOptions) {
 		var edge;
 		var dist;
 
-		if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) {
+		if (x < rect.left || x > rect.right ||
+				y < rect.top || y > rect.bottom) {
 			return null;
 		}
 
@@ -942,9 +945,11 @@ export default function SCEditor(original, userOptions) {
 		rowDot.title = base._('Drag row');
 		colDot.title = base._('Drag column');
 		ui.querySelector('.sceditor-table-add-row').title = base._('Add row');
-		ui.querySelector('.sceditor-table-add-col').title = base._('Add column');
+		ui.querySelector('.sceditor-table-add-col').title =
+			base._('Add column');
 		ui.querySelector('.sceditor-table-row-x').title = base._('Delete row');
-		ui.querySelector('.sceditor-table-col-x').title = base._('Delete column');
+		ui.querySelector('.sceditor-table-col-x').title =
+			base._('Delete column');
 	}
 
 	function nearTable(e, table) {
@@ -975,7 +980,8 @@ export default function SCEditor(original, userOptions) {
 			return;
 		}
 
-		if (tableHover.table && dom.closest(e.target, '.sceditor-table-add-row')) {
+		if (tableHover.table &&
+				dom.closest(e.target, '.sceditor-table-add-row')) {
 			showTableShift(
 				tableHover.table,
 				'row',
@@ -1247,7 +1253,9 @@ export default function SCEditor(original, userOptions) {
 
 		cell = tableHover.cell;
 		from = dot.getAttribute('data-drag') === 'row' ?
-			Array.prototype.indexOf.call(tableHover.table.rows, cell.parentNode) :
+			Array.prototype.indexOf.call(
+				tableHover.table.rows, cell.parentNode
+			) :
 			Array.prototype.indexOf.call(cell.parentNode.cells, cell);
 
 		if (from < 0) {
@@ -1370,6 +1378,32 @@ export default function SCEditor(original, userOptions) {
 		dom.on(window, 'pagehide', base.updateOriginal);
 		dom.on(window, 'pageshow', handleFormReset);
 		dom.on(wysiwygBody, 'keypress', handleKeyPress);
+		dom.on(wysiwygBody, 'mousedown', function (e) {
+			if (e.target.classList.contains('sceditor-remove-item')) {
+				e.preventDefault();
+			}
+		});
+		dom.on(wysiwygBody, 'click', function (e) {
+			if (e.target.classList.contains('sceditor-remove-item')) {
+				markers.removeItem(e.target);
+			} else if (e.target.matches('[data-sceditor-marker^="[stat "]')) {
+				markers.editStat(e.target, base._('Edit value'));
+			}
+		});
+		dom.on(wysiwygBody, 'beforeinput', function (e) {
+			var ranges = e.getTargetRanges && e.getTargetRanges();
+			var target = ranges && ranges[0];
+			var range = rangeHelper.selectedRange();
+
+			if (target) {
+				range = wysiwygBody.ownerDocument.createRange();
+				range.setStart(target.startContainer, target.startOffset);
+				range.setEnd(target.endContainer, target.endOffset);
+			}
+			if (markers.cutsStructure(range)) {
+				e.preventDefault();
+			}
+		});
 		dom.on(wysiwygBody, 'keydown', handleMarkerKey);
 		dom.on(wysiwygBody, 'keydown', handleKeyDown);
 		dom.on(wysiwygBody, 'keydown', handleBackSpace);
@@ -1409,6 +1443,9 @@ export default function SCEditor(original, userOptions) {
 			wysiwygDocument.fonts.ready.then(scheduleBlockChrome);
 		}
 		dom.on(wysiwygBody, 'input', protectWysiwygMarkers);
+		dom.on(wysiwygBody, 'mouseup', function () {
+			markers.placeItemCaret(wysiwygBody);
+		});
 		dom.on(wysiwygBody, 'keyup', appendNewLine);
 		dom.on(wysiwygBody, 'blur', valueChangedBlur);
 		dom.on(wysiwygBody, 'keyup', valueChangedKeyUp);
@@ -3045,6 +3082,7 @@ export default function SCEditor(original, userOptions) {
 
 		try {
 			markers.protect(wysiwygBody, activeMarkerKinds());
+			markers.itemControls(wysiwygBody, base);
 		} finally {
 			protectingMarkers = false;
 		}
@@ -3672,6 +3710,19 @@ export default function SCEditor(original, userOptions) {
 	};
 
 	/**
+	 * Enter inside a FAQ or stats block stays inside that block.
+	 * The question, answer or caption is not split, and the block
+	 * is not turned into separate paragraphs.
+	 * @private
+	 * @param {Range} range
+	 * @return {boolean}
+	 */
+	var keepStructureEnter = function (range) {
+		markers.enterItem(range);
+		return true;
+	};
+
+	/**
 	 * Enter. Starts a paragraph after the current block and moves
 	 * the tail of the block into it.
 	 * @private
@@ -3686,6 +3737,15 @@ export default function SCEditor(original, userOptions) {
 
 		if (!range) {
 			return false;
+		}
+
+		container = range.startContainer;
+
+		if (!range.collapsed && markers.cutsStructure(range)) {
+			return true;
+		}
+		if (markers.structureAt(container)) {
+			return keepStructureEnter(range);
 		}
 
 		if (!range.collapsed) {
@@ -3748,6 +3808,10 @@ export default function SCEditor(original, userOptions) {
 
 		// Shift+Enter stays inside the block.
 		if (e.shiftKey) {
+			if (markers.cutsStructure(rangeHelper.selectedRange())) {
+				e.preventDefault();
+				return;
+			}
 			insertSoftBreak();
 			e.preventDefault();
 			return;
@@ -4784,6 +4848,21 @@ export default function SCEditor(original, userOptions) {
 
 		selection = wysiwygWindow && wysiwygWindow.getSelection();
 
+		if (markers.itemShortcut(e, selection, base)) {
+			e.preventDefault();
+			e.stopImmediatePropagation();
+			return;
+		}
+
+		if ((direction || (which === 39 && !e.shiftKey && !e.ctrlKey &&
+				!e.metaKey && !e.altKey)) && selection &&
+				selection.rangeCount &&
+				markers.structureKey(selection, which)) {
+			e.preventDefault();
+			e.stopImmediatePropagation();
+			return;
+		}
+
 		if (!direction || e.altKey || e.ctrlKey || e.metaKey || !selection ||
 				!selection.rangeCount || !selection.isCollapsed) {
 			return;
@@ -4892,7 +4971,7 @@ export default function SCEditor(original, userOptions) {
 
 		rangeHelper.saveRange();
 
-		block.className = '';
+		block.removeAttribute('class');
 
 		dom.attr(block, 'style', '');
 

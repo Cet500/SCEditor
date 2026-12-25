@@ -5,12 +5,12 @@
 		<title>Редактор</title>
 
 		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@400;700&amp;display=swap">
-		<link rel="stylesheet" href="../minified/themes/square.min.css?v=13">
-		<script src="../minified/sceditor.min.js?v=13"></script>
-		<script src="../minified/icons/monocons.min.js?v=13"></script>
-		<script src="../minified/formats/xhtml.min.js?v=13"></script>
-		<script src="../minified/languages/ru.min.js?v=13"></script>
-		<script src="../minified/plugins/undo.min.js?v=13"></script>
+		<link rel="stylesheet" href="../minified/themes/square.min.css?v=34">
+		<script src="../minified/sceditor.min.js?v=34"></script>
+		<script src="../minified/icons/monocons.min.js?v=34"></script>
+		<script src="../minified/formats/xhtml.min.js?v=34"></script>
+		<script src="../minified/languages/ru.min.js?v=34"></script>
+		<script src="../minified/plugins/undo.min.js?v=34"></script>
 
 		<style>
 			html, body {
@@ -27,13 +27,13 @@
 			}
 			textarea[name="rich_content"] {
 				width: 100%;
-				height: 420px;
+				height: 560px;
 			}
 		</style>
 	</head>
 	<body>
 		<form action="" method="post">
-			<textarea name="rich_content"><h2>Утренний выпуск</h2><p>Короткий лид заметки: о чём речь и почему это стоит дочитать.</p><p>Абзац с <strong>жирным</strong>, <em>курсивом</em> и <span style="color:#8a4b08">цветом</span>. Следующий абзац стоит отдельно, с воздухом между ними.</p><blockquote>Так на сайте выглядит врезка: чужая речь или мысль, которую хочется отделить от колонки.</blockquote><p><img src="preview-mark.svg?v=2" alt="Снимок к заметке"></p><h3>Подробности</h3><p style="text-align:center">Текст по центру.</p><ul><li>Первый пункт</li><li>Второй пункт</li></ul><table><tbody><tr><td>Слева</td><td>Справа</td></tr></tbody></table><pre><code>код</code></pre><p>[image 2]</p><p>В строке иконка [fa plus] и значок [fa brands telegram].</p><p>[gallery 1 3]</p><p>[blog 12]</p></textarea>
+			<textarea name="rich_content"><h2>Утренний выпуск</h2><p>Короткий лид заметки: о чём речь и почему это стоит дочитать.</p><h3>Вопросы и ответы</h3><p>[faq][q]Как хранить смесь?[/q][a]В сухом месте, крышку держать закрытой.[/a][/faq]</p><h3>Числа</h3><p>[stats][stat 125%]выгоды с нами[/stat][stat 99.8%]экономии на товарах[/stat][/stats]</p><p>Абзац с <strong>жирным</strong>, <em>курсивом</em> и <span style="color:#8a4b08">цветом</span>. Следующий абзац стоит отдельно, с воздухом между ними.</p><blockquote>Так на сайте выглядит врезка: чужая речь или мысль, которую хочется отделить от колонки.</blockquote><p><img src="preview-mark.svg?v=2" alt="Снимок к заметке"></p><h3>Подробности</h3><p style="text-align:center">Текст по центру.</p><ul><li>Первый пункт</li><li>Второй пункт</li></ul><table><tbody><tr><td>Слева</td><td>Справа</td></tr></tbody></table><pre><code>код</code></pre><p>[image 2]</p><p>В строке иконка [fa plus] и значок [fa brands telegram].</p><p>[gallery 1 3]</p><p>[blog 12]</p></textarea>
 		</form>
 
 		<script>
@@ -48,16 +48,16 @@
 					charset: 'utf-8',
 					spellcheck: true,
 					fonts: 'Comfortaa,Verdana',
-					style: '../minified/themes/content/default.min.css?v=13',
+					style: '../minified/themes/content/default.min.css?v=34',
 					previewStyle: 'preview.css',
-					markers: 'image,gallery,fa,blog',
+					markers: 'image,gallery,fa,blog,faq,stats',
 					toolbar: 'bold,italic,underline,strike|' +
 						'heading|' +
 						'left,center,right,justify|font,size,color|' +
 						'removeformat|' +
 						'bulletlist,orderedlist|' +
 						'table,horizontalrule|' +
-						'code|' +
+						'code|bbcode|' +
 						'maximize|preview,view,source',
 					colors: '#000000,#44B8FF,#1E92F7,#0074D9,#005DC2,#00369B,#b3d5f4|' +
 						'#444444,#C3FFFF,#9DF9FF,#7FDBFF,#68C4E8,#419DC1,#d9f4ff|' +

@@ -1,3 +1,9 @@
+Version 3.2.3-fork.4:
+	The BB codes menu inserts images, galleries, icons, article links,
+	FAQ pairs and statistics. Edit structured blocks with the keyboard,
+	preview them and switch to highlighted source without losing markers.
+	Heading samples in the toolbar are isolated from host page headings.
+
 Version 3.2.3-fork.3:
 	Tables can be edited in the visual editor. Rows and columns can be
 	added, removed and reordered from the table itself. Borders are

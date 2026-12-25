@@ -980,6 +980,28 @@ QUnit.test('Should remove the nlf class from none empty nlf tags', function (ass
 	);
 });
 
+QUnit.test('Nested BB codes indent like HTML tags', function (assert) {
+	assert.htmlEqual(
+		this.filterHtml(
+			'<p>[faq][q]Как?[/q][a]Так.[/a][/faq]</p>'
+		),
+		'<p>\n\t[faq]\n\t\t[q]Как?[/q]\n\t\t' +
+			'[a]Так.[/a]\n\t[/faq]\n</p>'
+	);
+
+	assert.htmlEqual(
+		this.filterHtml(
+			'<p>[stats][stat 125%]выгоды[/stat][/stats]</p>'
+		),
+		'<p>\n\t[stats]\n\t\t[stat 125%]выгоды[/stat]\n\t[/stats]\n</p>'
+	);
+
+	assert.htmlEqual(
+		this.filterHtml('<p>раз<br>два</p>'),
+		'<p>\n\tраз<br />\n\tдва\n</p>'
+	);
+});
+
 QUnit.test('Should convert divs inside code blocks to spans', function (assert) {
 	assert.htmlEqual(
 		this.filterStripWhiteSpace(

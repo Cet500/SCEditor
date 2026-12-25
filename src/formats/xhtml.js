@@ -477,8 +477,18 @@
 		 * @return {boolean}
 		 * @private
 		 */
+		function isBreak(node) {
+			return !!(node && node.nodeType === 1 &&
+				node.nodeName.toLowerCase() === 'br');
+		}
+
 		function canIndent(node) {
 			var prev = node.previousSibling;
+
+			// A break ends the line. The next piece starts on the next one.
+			if (isBreak(prev)) {
+				return true;
+			}
 
 			if (node.nodeType !== 1 && prev) {
 				return !dom.isInline(prev);
@@ -570,8 +580,243 @@
 
 			context.body.removeChild(container);
 
-			return xhtml;
+			return prettyMarkerBlocks(xhtml);
 		};
+
+		/**
+		 * Lays nested BB-codes out like HTML tags: each level
+		 * adds one indent. Line breaks are not stored as br.
+		 *
+		 * @param {string} html
+		 * @return {string}
+		 */
+		function prettyMarkerBlocks(html) {
+			var out = '';
+			var i = 0;
+			var raw = 0;
+			var tagEnd;
+			var tag;
+			var block;
+
+			while (i < html.length) {
+				if (html.charAt(i) === '<') {
+					tagEnd = html.indexOf('>', i + 1);
+					if (tagEnd === -1) {
+						out += html.slice(i);
+						break;
+					}
+					tag = html.slice(i, tagEnd + 1);
+					out += tag;
+					raw = markerRawDepth(raw, tag);
+					i = tagEnd + 1;
+					continue;
+				}
+
+				if (!raw && html.charAt(i) === '[') {
+					block = readMarkerBlock(html, i);
+					if (block) {
+						out += formatMarkerBlock(
+							block.source,
+							lineIndent(out)
+						);
+						i = block.end;
+						continue;
+					}
+				}
+
+				out += html.charAt(i);
+				i++;
+			}
+
+			return out;
+		}
+
+		function markerRawDepth(depth, tag) {
+			var name = /^<\/?([a-z0-9]+)/i.exec(tag);
+			var label;
+
+			if (!name) {
+				return depth;
+			}
+
+			label = name[1].toLowerCase();
+			if (label !== 'pre' && label !== 'code') {
+				return depth;
+			}
+			if (tag.charAt(1) === '/') {
+				return depth > 0 ? depth - 1 : 0;
+			}
+			if (tag.charAt(tag.length - 2) === '/') {
+				return depth;
+			}
+
+			return depth + 1;
+		}
+
+		function lineIndent(text) {
+			var line = text.slice(text.lastIndexOf('\n') + 1);
+			var match = /^[\t ]*/.exec(line);
+
+			return match ? match[0] : '';
+		}
+
+		function readMarkerBlock(html, start) {
+			var open = /^\[\s*(faq|stats)\s*\]/i.exec(html.slice(start));
+			var name;
+			var close;
+			var end;
+
+			if (!open) {
+				return null;
+			}
+
+			name = open[1].toLowerCase();
+			close = new RegExp(
+				'\\[\\s*\\/\\s*' + name + '\\s*\\]',
+				'i'
+			).exec(html.slice(start + open[0].length));
+
+			if (!close) {
+				return null;
+			}
+
+			end = start + open[0].length + close.index + close[0].length;
+
+			return {
+				source: html.slice(start, end),
+				end: end
+			};
+		}
+
+		function formatMarkerBlock(source, indent) {
+			var tokenRe = new RegExp(
+				'\\[\\s*(\\/?)\\s*(faq|stats|question|answer|' +
+					'q|a|stat|image|gallery|blog|fa)\\b[^\\]]*\\]' +
+					'|<br\\s*\\/?>',
+				'ig'
+			);
+			var out = '';
+			var level = 0;
+			var started = false;
+			var last = 0;
+			var match;
+			var name;
+			var closing;
+			var item;
+			var close;
+			var inner;
+
+			function line() {
+				if (!started) {
+					started = true;
+					return '';
+				}
+
+				return '\n' + indent + repeatTab(level);
+			}
+
+			function repeatTab(count) {
+				var tabs = '';
+				while (count--) {
+					tabs += '\t';
+				}
+				return tabs;
+			}
+
+			while ((match = tokenRe.exec(source))) {
+				if (match.index > last) {
+					inner = source.slice(last, match.index);
+					if (inner.replace(/\s+/g, '')) {
+						out += line() + inner.replace(/^\s+|\s+$/g, '');
+					}
+				}
+
+				if (/^<br/i.test(match[0])) {
+					last = match.index + match[0].length;
+					continue;
+				}
+
+				closing = !!match[1];
+				name = match[2].toLowerCase();
+
+				if (!closing && (name === 'faq' || name === 'stats')) {
+					out += line() + match[0];
+					level++;
+					last = match.index + match[0].length;
+					continue;
+				}
+
+				if (closing && (name === 'faq' || name === 'stats')) {
+					level = level > 0 ? level - 1 : 0;
+					out += line() + match[0];
+					last = match.index + match[0].length;
+					continue;
+				}
+
+				item = itemName(name);
+				if (!closing && item) {
+					close = findItemClose(source, tokenRe.lastIndex, item);
+					inner = close ?
+						source.slice(tokenRe.lastIndex, close.index) :
+						'';
+					inner = inner.replace(/^(?:\s|<br\s*\/?>)+/i, '')
+						.replace(/(?:\s|<br\s*\/?>)+$/i, '');
+					out += line() + match[0] + inner +
+						(close ? close.raw : '');
+					if (close) {
+						tokenRe.lastIndex = close.end;
+					}
+					last = tokenRe.lastIndex;
+					continue;
+				}
+
+				out += line() + match[0];
+				last = match.index + match[0].length;
+			}
+
+			if (last < source.length) {
+				inner = source.slice(last);
+				if (inner.replace(/\s+/g, '')) {
+					out += line() + inner.replace(/^\s+|\s+$/g, '');
+				}
+			}
+
+			return out;
+		}
+
+		function itemName(name) {
+			if (name === 'question') {
+				return 'q';
+			}
+			if (name === 'answer') {
+				return 'a';
+			}
+			if (name === 'q' || name === 'a' || name === 'stat') {
+				return name;
+			}
+
+			return '';
+		}
+
+		function findItemClose(source, from, name) {
+			var re = /\[\s*\/\s*(question|answer|q|a|stat)\s*\]/ig;
+			var match;
+			var closeName;
+
+			re.lastIndex = from;
+			while ((match = re.exec(source))) {
+				closeName = itemName(match[1].toLowerCase());
+				if (closeName === name) {
+					return {
+						raw: match[0],
+						index: match.index,
+						end: match.index + match[0].length
+					};
+				}
+			}
+
+			return null;
+		}
 
 		base.toSource = toSource.bind(null, false);
 

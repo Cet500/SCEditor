@@ -13,6 +13,10 @@ QUnit.test('enabled() keeps known kinds only', function (assert) {
 		blog: true,
 		gallery: true
 	});
+	assert.deepEqual(markers.enabled('faq,stats'), {
+		faq: true,
+		stats: true
+	});
 });
 
 
@@ -174,6 +178,223 @@ QUnit.test('labelBlocks() names a lone marker and leaves mixed text',
 			root.querySelector('.sceditor-marker')
 				.getAttribute('data-sceditor-marker'),
 			'[image 2]'
+		);
+	}
+);
+
+
+QUnit.test('placeholders() draws faq and stats as page blocks',
+	function (assert) {
+		var kinds = markers.enabled('faq,stats');
+		var html = '<p>[faq]</p><p>[question]Как?[/question]</p>' +
+			'<p>[answer]Так.[/answer]</p><p>[/faq]</p>' +
+			'<p>[stats]</p><p>[stat  125%]выгоды[/stat]</p><p>[/stats]</p>';
+		var preview = markers.placeholders(html, kinds);
+
+		assert.strictEqual(
+			markers.placeholders('<p>[faq]</p>', kinds),
+			'<p><span class="sceditor-marker sceditor-marker-faq">' +
+				'[faq]</span></p>'
+		);
+		assert.ok(preview.indexOf('sceditor-preview-faq__question') > -1);
+		assert.ok(preview.indexOf('Как?') > -1);
+		assert.ok(preview.indexOf('sceditor-preview-stats__value') > -1);
+		assert.ok(preview.indexOf('125%') > -1);
+		assert.ok(
+			markers.placeholders(
+				'<p>[faq]<br>[q]Как?[/q]<br>[a]Так.[/a]<br>[/faq]</p>',
+				kinds
+			).indexOf('sceditor-preview-faq__question') > -1
+		);
+		assert.strictEqual(preview.indexOf('[question]'), -1);
+		assert.strictEqual(preview.indexOf('[stat'), -1);
+		assert.strictEqual(
+			markers.placeholders('<p>[faq]</p>', markers.enabled('image')),
+			'<p>[faq]</p>'
+		);
+		assert.strictEqual(
+			markers.placeholders('<pre>[faq]</pre>', kinds),
+			'<pre>[faq]</pre>'
+		);
+	}
+);
+
+
+QUnit.test('protect() and expand() keep faq and stats tags',
+	function (assert) {
+		var root = document.createElement('div');
+		var chips;
+
+		root.innerHTML = '<p>[ FAQ ]</p>' +
+			'<p>[Q]Как хранить?[/Q]</p>' +
+			'<p>[a]В сухом месте.[/a]</p>' +
+			'<p>[/faq]</p>' +
+			'<p>[stats]</p>' +
+			'<p>[stat 99.8%]экономии[/stat]</p>' +
+			'<p>[/stats]</p>' +
+			'<pre>[faq]</pre>';
+		markers.protect(root, markers.enabled('faq,stats'));
+
+		chips = root.querySelectorAll('.sceditor-marker');
+		assert.strictEqual(chips.length, 10);
+		assert.strictEqual(
+			chips[0].getAttribute('data-sceditor-marker'),
+			'[faq]'
+		);
+		assert.strictEqual(
+			chips[1].getAttribute('data-sceditor-marker'),
+			'[q]'
+		);
+		assert.strictEqual(
+			chips[7].getAttribute('data-sceditor-marker'),
+			'[stat 99.8%]'
+		);
+		assert.ok(root.querySelector('.sceditor-structure-faq'));
+		assert.ok(root.querySelector('.sceditor-structure-stats'));
+		assert.strictEqual(
+			root.querySelectorAll(':scope > p').length,
+			0
+		);
+		assert.strictEqual(root.querySelector('pre').textContent, '[faq]');
+
+		markers.expand(root);
+		assert.strictEqual(root.querySelectorAll('.sceditor-marker').length, 0);
+		assert.strictEqual(root.querySelectorAll('p').length, 2);
+		assert.ok(root.querySelector('p').textContent.indexOf('[faq]') === 0);
+		assert.ok(
+			root.querySelector('p').textContent.indexOf('[/faq]') !== -1
+		);
+		assert.ok(root.textContent.indexOf('[stat 99.8%]') !== -1);
+		assert.ok(root.textContent.indexOf('[q]Как хранить?[/q]') !== -1);
+		assert.strictEqual(root.innerHTML.indexOf('class=""'), -1);
+		assert.strictEqual(root.innerHTML.indexOf('<p>[q]'), -1);
+	}
+);
+
+
+QUnit.test('protect() splits a saved faq paragraph into one structure',
+	function (assert) {
+		var root = document.createElement('div');
+		var box;
+
+		root.innerHTML = '<p>\n\t[faq]\n\t\t[q]Как хранить?[/q]\n\t\t' +
+			'[a]В сухом месте.[/a]\n\t[/faq]\n</p>';
+		markers.protect(root, markers.enabled('faq'));
+		box = root.querySelector('.sceditor-structure-faq');
+
+		assert.ok(box);
+		assert.strictEqual(root.querySelectorAll(':scope > p').length, 0);
+		assert.strictEqual(box.querySelectorAll('p').length, 4);
+
+		markers.expand(root);
+		assert.strictEqual(root.querySelectorAll('p').length, 1);
+		assert.strictEqual(root.innerHTML.indexOf('<br'), -1);
+		assert.ok(root.textContent.indexOf('[q]Как хранить?[/q]') !== -1);
+	}
+);
+
+
+QUnit.test('expand() drops an empty faq pair and an empty stat',
+	function (assert) {
+		var root = document.createElement('div');
+
+		root.innerHTML = '<p>[faq]</p>' +
+			'<p>[q]Остаётся[/q]</p><p>[a]Да[/a]</p>' +
+			'<p>[q][/q]</p><p>[a][/a]</p>' +
+			'<p>[/faq]</p>' +
+			'<p>[stats]</p>' +
+			'<p>[stat 10]есть[/stat]</p>' +
+			'<p>[stat 20][/stat]</p>' +
+			'<p>[/stats]</p>';
+		markers.protect(root, markers.enabled('faq,stats'));
+		markers.expand(root);
+
+		assert.ok(root.textContent.indexOf('[q]Остаётся[/q]') !== -1);
+		assert.strictEqual(root.textContent.indexOf('[q][/q]'), -1);
+		assert.ok(root.textContent.indexOf('[stat 10]есть[/stat]') !== -1);
+		assert.strictEqual(root.textContent.indexOf('[stat 20]'), -1);
+		assert.strictEqual(root.innerHTML.indexOf('class=""'), -1);
+	}
+);
+
+
+QUnit.test('protect() joins a faq split by Enter',
+	function (assert) {
+		var root = document.createElement('div');
+		var box;
+
+		root.innerHTML = '<p>[faq][q]Как храни</p>' +
+			'<p>ть смесь?[/q]</p>' +
+			'<p>[a]В сухом месте.[/a]</p>' +
+			'<p class="sceditor-structure-edge">[/faq]</p>';
+		markers.protect(root, markers.enabled('faq'));
+		box = root.querySelector('.sceditor-structure-faq');
+
+		assert.ok(box);
+		assert.ok(box.textContent.indexOf('Как хранить смесь?') !== -1);
+		assert.strictEqual(root.querySelectorAll(':scope > p').length, 0);
+
+		markers.expand(root);
+		markers.clearBlockLabels(root);
+		assert.strictEqual(root.querySelectorAll('p').length, 1);
+		assert.strictEqual(
+			root.innerHTML.indexOf('sceditor-structure-edge'),
+			-1
+		);
+		assert.ok(root.textContent.indexOf('[q]Как хранить смесь?[/q]') !== -1);
+	}
+);
+
+
+QUnit.test('protect() joins a stats block split by Enter',
+	function (assert) {
+		var root = document.createElement('div');
+		var box;
+
+		root.innerHTML = '<p>[stats][stat 125%]выгоды с н</p>' +
+			'<p>ами[/stat]</p>' +
+			'<p>[stat 99.8%]экономии на товарах[/stat]</p>' +
+			'<p class="sceditor-structure-edge">[/stats]</p>';
+		markers.protect(root, markers.enabled('stats'));
+		box = root.querySelector('.sceditor-structure-stats');
+
+		assert.ok(box);
+		assert.ok(box.textContent.indexOf('выгоды с нами') !== -1);
+		assert.strictEqual(root.querySelectorAll(':scope > p').length, 0);
+
+		markers.expand(root);
+		markers.clearBlockLabels(root);
+		assert.strictEqual(root.querySelectorAll('p').length, 1);
+		assert.strictEqual(
+			root.innerHTML.indexOf('sceditor-structure-edge'),
+			-1
+		);
+		assert.ok(
+			root.textContent.indexOf('[stat 125%]выгоды с нами[/stat]') !== -1
+		);
+	}
+);
+
+
+QUnit.test('expand() keeps a formatted faq question',
+	function (assert) {
+		var root = document.createElement('div');
+		var box;
+		var text;
+
+		root.innerHTML = '<p>[faq]</p>' +
+			'<p>[q]<strong>Жирный вопрос</strong>[/q]</p>' +
+			'<p>[a]Ответ[/a]</p>' +
+			'<p>[/faq]</p>';
+		markers.protect(root, markers.enabled('faq'));
+		box = root.querySelector('.sceditor-structure-faq');
+		text = box.querySelector('strong').firstChild;
+
+		assert.strictEqual(markers.structureFrom(text, 'faq'), box);
+
+		markers.expand(root);
+		assert.ok(
+			root.textContent.indexOf('[q]Жирный вопрос[/q]') !== -1
 		);
 	}
 );

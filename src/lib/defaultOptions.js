@@ -71,12 +71,13 @@ export default {
 	 * Marker kinds kept as one piece in the editor.
 	 * The saved HTML stays the marker string, for example [image 1].
 	 * The preview draws a placeholder for each enabled kind.
-	 * Kinds: image, gallery, fa, blog. Empty turns them all off.
+	 * Kinds: image, gallery, fa, blog, faq, stats. Empty turns them all off.
 	 *
 	 * Preview CSS restyles .sceditor-marker-image,
 	 * .sceditor-marker-gallery, .sceditor-marker-blog,
-	 * .sceditor-marker-num, .sceditor-marker-fa and
-	 * .sceditor-marker-name.
+	 * .sceditor-marker-num, .sceditor-marker-fa,
+	 * .sceditor-marker-name, .sceditor-marker-faq and
+	 * .sceditor-marker-stats.
 	 *
 	 * @type {string|Array<string>}
 	 */

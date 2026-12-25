@@ -425,7 +425,45 @@ body > p.sceditor-block-image::before { content: "image"; }
 body > p.sceditor-block-gallery::before { content: "gallery"; }
 body > p.sceditor-block-blog::before { content: "blog"; }
 body > p.sceditor-block-fa::before { content: "fa"; }
+body > p.sceditor-block-faq::before { content: "faq"; }
+body > p.sceditor-block-stats::before { content: "stats"; }
+body > div.sceditor-structure-faq::before { content: "faq"; }
+body > div.sceditor-structure-stats::before { content: "stats"; }
 body > p.sceditor-block-img::before { content: "img"; }
+
+.sceditor-structure {
+	margin: 0.7em 0;
+	padding: 10px 12px;
+	border: 1px dashed #c8bfb2;
+	border-radius: 6px;
+	background: #faf8f5;
+}
+
+.sceditor-structure > p.sceditor-structure-edge {
+	display: none;
+}
+
+.sceditor-structure > p:not(.sceditor-structure-edge) {
+	position: relative;
+	padding-right: 30px;
+	margin: 0;
+	min-height: 1.4em;
+}
+
+.sceditor-structure > p:not(.sceditor-structure-edge) + p {
+	margin-top: 4px;
+}
+
+.sceditor-structure-faq > p:not(.sceditor-structure-edge) + p:has(.sceditor-remove-item) {
+	--item-offset: 4px;
+	margin-top: 8px;
+	border-top: 1px solid #e3ddd5;
+	padding-top: 8px;
+}
+
+.sceditor-structure-stats [data-sceditor-marker^="[stat "] {
+	cursor: pointer;
+}
 
 /* A marker chip. The saved HTML is the marker text, not this element. */
 .sceditor-marker {
@@ -447,4 +485,36 @@ body > p.sceditor-block-img::before { content: "img"; }
 /* Prevent empty paragraphs from collapsing */
 div, p {
 	min-height: 1.25em;
+}
+
+.sceditor-stat-value {
+	font: inherit;
+	color: inherit;
+	padding: 0 2px;
+	border: 0;
+	outline: 1px solid #4774a6;
+	user-select: text;
+}
+
+.sceditor-remove-item {
+	position: absolute;
+	top: calc(50% + var(--item-offset, 0px));
+	right: 0;
+	transform: translateY(-50%);
+	height: 24px;
+	width: 24px;
+	border: 0;
+	background: transparent;
+	border-radius: 4px;
+	color: #796c60;
+	font: 20px/24px Arial, sans-serif;
+	padding: 0;
+	cursor: pointer;
+}
+
+.sceditor-remove-item::before { content: '\00d7'; }
+
+.sceditor-remove-item:hover, .sceditor-remove-item:focus {
+	background: #f9e3df;
+	color: #a12113;
 }

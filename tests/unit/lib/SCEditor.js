@@ -651,6 +651,92 @@ QUnit.test('markers round-trip as marker strings', function (assert) {
 });
 
 
+QUnit.test('bbcode menu inserts faq and stats blocks', function (assert) {
+	var button;
+	var dropdown;
+	var saved;
+
+	reloadEditor({
+		format: 'xhtml',
+		markers: 'image,gallery,fa,blog,faq,stats',
+		toolbar: 'bbcode'
+	});
+
+	button = document.getElementsByClassName('sceditor-button-bbcode')[0];
+	defaultCommands.bbcode.exec.call(sceditor, button);
+	dropdown = document.getElementsByClassName('sceditor-bbcode')[0];
+
+	assert.strictEqual(
+		dropdown.querySelectorAll('.sceditor-bbcode-option').length,
+		6
+	);
+
+	dropdown.querySelector('[data-kind="faq"]').click();
+	saved = sceditor.val();
+	assert.ok(saved.indexOf('[faq]') !== -1);
+	assert.ok(saved.indexOf('[q]') !== -1);
+	assert.ok(saved.indexOf('[a]') !== -1);
+	assert.ok(saved.indexOf('[/faq]') !== -1);
+
+	defaultCommands.bbcode.exec.call(sceditor, button);
+	dropdown = document.getElementsByClassName('sceditor-bbcode')[0];
+	dropdown.querySelector('[data-kind="stats"]').click();
+	saved = sceditor.val();
+	assert.ok(saved.indexOf('[stats]') !== -1);
+	assert.ok(saved.indexOf('[stat 100]') !== -1);
+	assert.ok(saved.indexOf('[/stats]') !== -1);
+	assert.strictEqual(saved.indexOf('sceditor-marker'), -1);
+});
+
+
+QUnit.test('faq and stats markers round-trip as marker strings',
+	function (assert) {
+		var body;
+		var saved;
+
+		reloadEditor({
+			format: 'xhtml',
+			markers: 'faq,stats'
+		});
+
+		sceditor.val(
+			'<p>[faq]</p>' +
+			'<p>[q]Как хранить смесь?[/q]</p>' +
+			'<p>[a]В сухом месте.[/a]</p>' +
+			'<p>[/faq]</p>' +
+			'<p>[stats]</p>' +
+			'<p>[stat 125%]выгоды с нами[/stat]</p>' +
+			'<p>[/stats]</p>',
+			false
+		);
+
+		body = sceditor.getBody();
+
+		assert.strictEqual(body.querySelectorAll('.sceditor-marker').length, 10);
+		assert.strictEqual(
+			body.querySelector('[data-sceditor-marker="[faq]"]')
+				.getAttribute('contenteditable'),
+			'false'
+		);
+		assert.ok(body.querySelector('[data-sceditor-marker="[stat 125%]"]'));
+
+		saved = sceditor.val();
+
+		assert.ok(saved.indexOf('[faq]') !== -1);
+		assert.ok(saved.indexOf('[q]Как хранить смесь?[/q]') !== -1);
+		assert.ok(saved.indexOf('[a]В сухом месте.[/a]') !== -1);
+		assert.ok(saved.indexOf('[/faq]') !== -1);
+		assert.ok(saved.indexOf('[stats]') !== -1);
+		assert.ok(saved.indexOf('[stat 125%]выгоды с нами[/stat]') !== -1);
+		assert.ok(saved.indexOf('[/stats]') !== -1);
+		assert.strictEqual(saved.indexOf('sceditor-marker'), -1);
+		assert.strictEqual(saved.indexOf('sceditor-block-'), -1);
+		assert.strictEqual(saved.indexOf('data-sceditor-marker'), -1);
+		assert.strictEqual(saved.indexOf('\u200B'), -1);
+	}
+);
+
+
 QUnit.test('Enter starts a block, Shift+Enter stays inside',
 	function (assert) {
 		var body;
@@ -710,6 +796,104 @@ QUnit.test('Enter starts a block, Shift+Enter stays inside',
 
 		assert.strictEqual(body.querySelectorAll('p').length, paragraphs);
 		assert.ok(paragraph.querySelector('br'));
+	}
+);
+
+
+QUnit.test('Enter inside faq or stats keeps the block',
+	function (assert) {
+		var body;
+		var doc;
+		var box;
+		var text;
+		var range;
+		var sel;
+		var saved;
+
+		reloadEditor({
+			format: 'xhtml',
+			markers: 'faq,stats'
+		});
+		sceditor.val(
+			'<p>[faq]</p>' +
+			'<p>[q]Как хранить смесь?[/q]</p>' +
+			'<p>[a]В сухом месте.[/a]</p>' +
+			'<p>[/faq]</p>' +
+			'<p>[stats]</p>' +
+			'<p>[stat 125%]выгоды с нами[/stat]</p>' +
+			'<p>[/stats]</p>',
+			false
+		);
+		sceditor.focus();
+
+		body = sceditor.getBody();
+		doc = body.ownerDocument;
+		sel = doc.defaultView.getSelection();
+		box = body.querySelector('.sceditor-structure-faq');
+		text = Array.prototype.find.call(
+			box.querySelectorAll('p')[1].childNodes,
+			function (node) {
+				return node.nodeType === 3 &&
+					node.nodeValue.indexOf('хранить') !== -1;
+			}
+		);
+		range = doc.createRange();
+		range.setStart(text, text.nodeValue.indexOf('хранить') + 3);
+		range.collapse(true);
+		sel.removeAllRanges();
+		sel.addRange(range);
+
+		text.parentNode.dispatchEvent(new KeyboardEvent('keypress', {
+			bubbles: true,
+			cancelable: true,
+			keyCode: 13,
+			which: 13
+		}));
+
+		box = body.querySelector('.sceditor-structure-faq');
+		assert.ok(box);
+		assert.ok(box.textContent.indexOf('Как хранить смесь?') !== -1);
+		assert.ok(box.querySelector('[data-sceditor-marker="[/faq]"]'));
+		assert.strictEqual(
+			Array.prototype.some.call(body.children, function (el) {
+				return el.tagName === 'P' &&
+					el.textContent.indexOf('нить смесь') !== -1;
+			}),
+			false
+		);
+
+		box = body.querySelector('.sceditor-structure-stats');
+		text = Array.prototype.find.call(
+			box.querySelectorAll('p')[1].childNodes,
+			function (node) {
+				return node.nodeType === 3 &&
+					node.nodeValue.indexOf('выгоды') !== -1;
+			}
+		);
+		range = doc.createRange();
+		range.setStart(text, text.nodeValue.indexOf('выгоды') + 4);
+		range.collapse(true);
+		sel.removeAllRanges();
+		sel.addRange(range);
+
+		text.parentNode.dispatchEvent(new KeyboardEvent('keypress', {
+			bubbles: true,
+			cancelable: true,
+			keyCode: 13,
+			which: 13
+		}));
+
+		box = body.querySelector('.sceditor-structure-stats');
+		assert.ok(box);
+		assert.ok(box.textContent.indexOf('выгоды с нами') !== -1);
+		assert.ok(box.querySelector('[data-sceditor-marker="[/stats]"]'));
+
+		saved = sceditor.val();
+		assert.ok(saved.indexOf('[q]Как хранить смесь?[/q]') !== -1);
+		assert.ok(saved.indexOf('[stat 125%]выгоды с нами[/stat]') !== -1);
+		assert.strictEqual(saved.indexOf('sceditor-structure-edge'), -1);
+		assert.strictEqual(saved.indexOf('Как хра<br'), -1);
+		assert.strictEqual(saved.indexOf('выго<br'), -1);
 	}
 );
 
@@ -1102,3 +1286,239 @@ QUnit.test('hovering a table shows controls that are not saved',
 );
 
 
+
+
+QUnit.test('FAQ and stats keep paired markers during keyboard edits',
+	function (assert) {
+		var body;
+		var sel;
+		var q;
+		var a;
+		var stat;
+		var box;
+
+		function key(code) {
+			body.dispatchEvent(new KeyboardEvent(
+				code === 13 ? 'keypress' : 'keydown', {
+					bubbles: true, cancelable: true, which: code, keyCode: code
+				}
+			));
+		}
+
+		reloadEditor({ format: 'xhtml', markers: 'faq,stats' });
+		sceditor.val('<p>[faq][q]Q[/q][a]A[/a][/faq]</p>' +
+			'<p>[stats][stat 1]One[/stat][stat 2]Two[/stat][/stats]</p>',
+		false);
+		sceditor.focus();
+		body = sceditor.getBody();
+		sel = body.ownerDocument.getSelection();
+		q = body.querySelector('[data-sceditor-marker="[q]"]');
+		a = body.querySelector('[data-sceditor-marker="[a]"]');
+		sel.collapse(q.nextSibling, 0);
+		key(8);
+		assert.ok(body.contains(q));
+		sel.setBaseAndExtent(q.nextSibling, 0, a.nextSibling, 1);
+		key(13);
+		key(46);
+		assert.ok(body.contains(a));
+		sel.collapse(q.nextSibling, 1);
+		key(13);
+		assert.strictEqual(sel.anchorNode, a.nextSibling);
+		sel.collapse(a.nextSibling, 1);
+		key(39);
+		key(13);
+		assert.strictEqual(sel.anchorNode.previousSibling.textContent, '[q]');
+		assert.strictEqual(body.querySelectorAll(
+			'[data-sceditor-marker="[a]"]').length, 2);
+		box = body.querySelector('.sceditor-structure-stats');
+		stat = box.querySelector('[data-sceditor-marker="[/stat]"]');
+		sel.collapse(stat.previousSibling, 3);
+		key(46);
+		assert.ok(body.contains(stat));
+		key(39);
+		key(13);
+		assert.strictEqual(sel.anchorNode.parentNode,
+			stat.parentNode.nextElementSibling);
+		key(39);
+		key(13);
+		key(39);
+		key(13);
+		assert.strictEqual(box.querySelectorAll(
+			'[data-sceditor-marker="[/stat]"]').length, 4);
+		assert.strictEqual(sceditor.val().indexOf('[stat 0]'), -1);
+	});
+
+
+QUnit.test('Edit a statistic inline and remove whole items', function (assert) {
+	var body;
+	var doc;
+	var stat;
+	var input;
+	var sel;
+
+	reloadEditor({ format: 'xhtml', markers: 'faq,stats' });
+	sceditor.val('<p>[faq][q]Q[/q][a]A[/a][q]Next[/q][a]B[/a][/faq]</p>' +
+		'<p>[stats][stat 1]One[/stat][stat 2]Two[/stat][/stats]</p>',
+	false);
+	sceditor.focus();
+	body = sceditor.getBody();
+	doc = body.ownerDocument;
+	sel = doc.getSelection();
+
+	function key(el, name, alt) {
+		el.dispatchEvent(new KeyboardEvent('keydown', {
+			key: name, altKey: !!alt, bubbles: true, cancelable: true
+		}));
+	}
+
+	stat = body.querySelector('[data-sceditor-marker="[stat 1]"]');
+	sel.collapse(stat.nextSibling, 1);
+	key(body, 'F2');
+	input = stat.querySelector('input');
+	assert.ok(input);
+	input.value = '42%';
+	key(input, 'Enter');
+	assert.ok(sceditor.val().includes('[stat 42%]One[/stat]'));
+	key(body, 'F2');
+	input = stat.querySelector('input');
+	input.value = '77';
+	key(input, 'Escape');
+	assert.ok(sceditor.val().includes('[stat 42%]'));
+	key(body, 'Delete', true);
+	assert.notOk(body.contains(stat));
+	assert.ok(sceditor.val().includes('[stat 2]Two[/stat]'));
+	body.querySelector('.sceditor-structure-stats button').click();
+	assert.notOk(body.querySelector('.sceditor-structure-stats'));
+	sel.collapse(body.querySelector(
+		'[data-sceditor-marker="[a]"]').nextSibling, 0);
+	key(body, 'Delete', true);
+	assert.notOk(sceditor.val().includes('[q]Q'));
+	assert.ok(sceditor.val().includes('[q]Next[/q]'));
+	assert.notOk(sceditor.val().includes('button'));
+	body.querySelector('.sceditor-structure-faq button').click();
+	assert.notOk(body.querySelector('.sceditor-structure-faq'));
+	assert.ok(body.contains(sel.anchorNode));
+});
+
+
+QUnit.test('Backspace outside empty items and ArrowRight in stat value',
+	function (assert) {
+		var body;
+		var sel;
+		var input;
+		var stat;
+
+		function key(el, name) {
+			el.dispatchEvent(new KeyboardEvent('keydown', {
+				key: name, bubbles: true, cancelable: true
+			}));
+		}
+
+		function backspace(tag) {
+			var el = body.querySelector('[data-sceditor-marker="' + tag + '"]');
+
+			sel.collapse(el.nextSibling, 1);
+			key(body, 'Backspace');
+		}
+
+		reloadEditor({ format: 'xhtml', markers: 'faq,stats' });
+		sceditor.val('<p>[faq][q] [/q][a] [/a][q] [/q][a]Keep[/a][/faq]</p>' +
+			'<p>[stats][stat 0] [/stat][stat 12]Text[/stat][/stats]</p>',
+		false);
+		sceditor.focus();
+		body = sceditor.getBody();
+		sel = body.ownerDocument.getSelection();
+		backspace('[/q]');
+		backspace('[/a]');
+		assert.strictEqual(body.querySelectorAll(
+			'[data-sceditor-marker="[q]"]').length, 1);
+		assert.ok(sceditor.val().includes('Keep'));
+		backspace('[/stat]');
+		backspace('[/stat]');
+		assert.strictEqual(body.querySelectorAll(
+			'[data-sceditor-marker="[/stat]"]').length, 1);
+		stat = body.querySelector('[data-sceditor-marker="[stat 12]"]');
+		sel.collapse(stat.nextSibling, 0);
+		key(body, 'ArrowLeft');
+		input = stat.querySelector('input');
+		input.value = '345';
+		input.setSelectionRange(1, 1);
+		key(input, 'ArrowRight');
+		assert.ok(stat.contains(input));
+		input.setSelectionRange(3, 3);
+		key(input, 'ArrowRight');
+		assert.notOk(stat.contains(input));
+		assert.strictEqual(sel.anchorNode, stat.nextSibling);
+		assert.strictEqual(sel.anchorOffset, 0);
+		assert.ok(sceditor.val().includes('[stat 345]Text[/stat]'));
+	});
+
+
+QUnit.test('Walk through stat and delete only complete items', function (assert) {
+	var body;
+	var sel;
+	var open;
+	var close;
+	var input;
+	var box;
+
+	function key(el, name) {
+		el.dispatchEvent(new KeyboardEvent('keydown', {
+			key: name, bubbles: true, cancelable: true
+		}));
+	}
+
+	reloadEditor({ format: 'xhtml', markers: 'faq,stats' });
+	sceditor.val('<p>[faq][q]Q[/q][a]A[/a][/faq]</p>' +
+		'<p>[stats][stat 12]Text[/stat][stat 3]Keep[/stat][/stats]</p>',
+	false);
+	sceditor.focus();
+	body = sceditor.getBody();
+	sel = body.ownerDocument.getSelection();
+	open = body.querySelector('[data-sceditor-marker="[stat 12]"]');
+	close = body.querySelector('[data-sceditor-marker="[/stat]"]');
+	sel.collapse(open.previousSibling, 0);
+	key(body, 'ArrowRight');
+	input = open.querySelector('input');
+	assert.strictEqual(input.selectionEnd, 0);
+	key(input, 'ArrowLeft');
+	assert.strictEqual(sel.anchorNode, open.previousSibling);
+	sel.collapse(open.nextSibling, 0);
+	key(body, 'ArrowLeft');
+	input = open.querySelector('input');
+	assert.strictEqual(input.selectionStart, 2);
+	key(input, 'ArrowRight');
+	assert.strictEqual(sel.anchorNode, open.nextSibling);
+	sel.collapse(close.nextSibling, 1);
+	key(body, 'ArrowLeft');
+	assert.strictEqual(sel.anchorNode, close.previousSibling);
+	assert.strictEqual(sel.anchorOffset, 4);
+	sel.selectAllChildren(open.parentNode);
+	key(body, 'Backspace');
+	assert.notOk(body.contains(open));
+	assert.ok(sceditor.val().includes('Keep'));
+	box = body.querySelector('.sceditor-structure-faq');
+	sel.selectAllChildren(box.children[1]);
+	key(body, 'Backspace');
+	assert.ok(body.contains(box));
+	sel.selectAllChildren(box);
+	key(body, 'Backspace');
+	assert.notOk(body.contains(box));
+	assert.ok(sceditor.val().includes('Keep'));
+});
+
+QUnit.test('Heading samples avoid host form heading styles', function (assert) {
+	var menu;
+	var selected;
+
+	reloadEditor({ toolbar: 'heading', headings: 'p,h2,h3,h4,h5' });
+	defaultCommands.heading._dropDown(sceditor,
+		document.querySelector('.sceditor-button-heading'), function (tag) {
+			selected = tag;
+		});
+	menu = document.querySelector('.sceditor-heading-picker');
+	assert.notOk(menu.querySelector('p,h1,h2,h3,h4,h5,h6'));
+	assert.strictEqual(menu.querySelectorAll('a > span').length, 5);
+	menu.querySelector('[data-tag="h2"] span').click();
+	assert.strictEqual(selected, 'h2');
+});

@@ -180,3 +180,57 @@ hr {
 	background: #efe2cc;
 	color: #4a3824;
 }
+
+.sceditor-preview-faq {
+	margin: 1.2em 0 1.4em;
+}
+
+.sceditor-preview-faq__item {
+	margin: 0 0 0.55em;
+	border: 1px solid #e0d2bc;
+	border-radius: 8px;
+	background: #fffaf3;
+}
+
+.sceditor-preview-faq__question {
+	padding: 0.75em 1em;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.sceditor-preview-faq__answer {
+	padding: 0 1em 0.9em;
+}
+
+.sceditor-preview-stats {
+	display: flex;
+	margin: 1.2em 0 1.4em;
+	border: 1px solid #e0d2bc;
+	border-radius: 8px;
+	background: #fffaf3;
+}
+
+.sceditor-preview-stats__item {
+	flex: 1 1 0;
+	min-width: 0;
+	padding: 0.9em 0.6em 1em;
+	text-align: center;
+}
+
+.sceditor-preview-stats__item + .sceditor-preview-stats__item {
+	border-left: 1px solid #e0d2bc;
+}
+
+.sceditor-preview-stats__value {
+	margin: 0;
+	font-size: 2.1em;
+	font-weight: 700;
+	line-height: 1.05;
+	white-space: nowrap;
+	color: #2a2118;
+}
+
+.sceditor-preview-stats__label {
+	margin: 0.4em 0 0;
+	font-size: 0.9em;
+}

@@ -7,11 +7,18 @@
  * @param {string} value
  * @return {string} HTML safe to assign to innerHTML
  */
+var MARKER_RE = new RegExp(
+	'\\[\\s*\\/?\\s*(image|gallery|blog|fa|faq|stats|stat|' +
+		'question|answer|q|a)\\b[^\\]]*\\]',
+	'gi'
+);
+
 export function highlightSource(value) {
 	var source = String(value || '');
 	var html = '';
 	var i = 0;
 	var len = source.length;
+	var rawDepth = 0;
 
 	while (i < len) {
 		if (source.slice(i, i + 4) === '<!--') {
@@ -31,6 +38,7 @@ export function highlightSource(value) {
 			html += raw.charAt(1) === '!' ?
 				highlightDeclaration(raw) :
 				highlightTag(raw);
+			rawDepth = rawDepthAfter(rawDepth, raw);
 			i = tagTo;
 			continue;
 		}
@@ -64,7 +72,7 @@ export function highlightSource(value) {
 			continue;
 		}
 
-		html += escapeHtml(source.slice(i, cut));
+		html += highlightPlain(source.slice(i, cut), rawDepth > 0);
 		i = cut;
 	}
 
@@ -76,6 +84,116 @@ export function highlightSource(value) {
  * @param {string} raw Tag including the angle brackets
  * @return {string}
  */
+/**
+ * BB-codes are coloured apart from HTML tags.
+ * Pictures are green, questions yellow, numbers cyan and articles blue.
+ * Markers inside pre or code stay plain text.
+ *
+ * @param {string} text
+ * @param {boolean} plain
+ * @return {string}
+ */
+function highlightPlain(text, plain) {
+	var html = '';
+	var last = 0;
+	var match;
+
+	if (plain || text.indexOf('[') === -1) {
+		return escapeHtml(text);
+	}
+
+	MARKER_RE.lastIndex = 0;
+
+	while ((match = MARKER_RE.exec(text))) {
+		html += escapeHtml(text.slice(last, match.index));
+		html += highlightMarker(match[0]);
+		last = match.index + match[0].length;
+	}
+
+	return html + escapeHtml(text.slice(last));
+}
+
+/**
+ * BB-codes use the same colours as HTML tags.
+ * Brackets and the slash stay the normal foreground,
+ * the name is pink and attributes are green.
+ *
+ * @param {string} raw
+ * @return {string}
+ */
+function highlightMarker(raw) {
+	var match = /^\[(\s*)(\/?)(\s*)([A-Za-z]+)([\s\S]*)\]$/.exec(raw);
+	var html;
+
+	if (!match) {
+		return escapeHtml(raw);
+	}
+
+	html = escapeHtml('[' + match[1] + match[2] + match[3]);
+	html += token('sce-t', match[4]);
+	html += highlightMarkerAttrs(match[5]);
+
+	return html + escapeHtml(']');
+}
+
+/**
+ * @param {string} text
+ * @return {string}
+ */
+function highlightMarkerAttrs(text) {
+	var html = '';
+	var i = 0;
+	var len = text.length;
+	var start;
+
+	while (i < len) {
+		if (isSpace(text.charAt(i))) {
+			html += escapeHtml(text.charAt(i));
+			i++;
+			continue;
+		}
+
+		start = i;
+		while (i < len && !isSpace(text.charAt(i))) {
+			i++;
+		}
+
+		html += token('sce-a', text.slice(start, i));
+	}
+
+	return html;
+}
+
+/**
+ * @param {number} depth
+ * @param {string} raw
+ * @return {number}
+ */
+function rawDepthAfter(depth, raw) {
+	var name = /^<\/?([a-z0-9]+)/i.exec(raw);
+	var tag;
+
+	if (!name) {
+		return depth;
+	}
+
+	tag = name[1].toLowerCase();
+
+	if (tag !== 'pre' && tag !== 'code') {
+		return depth;
+	}
+
+	if (raw.charAt(1) === '/') {
+		return depth > 0 ? depth - 1 : 0;
+	}
+
+	if (raw.charAt(raw.length - 2) === '/') {
+		return depth;
+	}
+
+	return depth + 1;
+}
+
 function highlightTag(raw) {
 	var match = /^<\/?([^\s\/>]+)([\s\S]*?)(\/?)>$/.exec(raw);
 

@@ -1,6 +1,7 @@
 import * as dom from './dom.js';
 import * as utils from './utils.js';
 import * as escape from './escape.js';
+import * as markers from './markers.js';
 import _tmpl from './templates.js';
 
 /**
@@ -89,6 +90,9 @@ export function notifyTableEdit(editor) {
 			inputType: 'insertParagraph'
 		});
 	} catch (ex) {
+		if (!body.ownerDocument.createEvent) {
+			throw ex;
+		}
 		event = body.ownerDocument.createEvent('Event');
 		event.initEvent('input', true, false);
 	}
@@ -394,7 +398,8 @@ var defaultCmds = {
 				link.href = '#';
 				dom.data(link, 'tag', tag);
 
-				sample = dom.createElement(tag);
+				// Host pages often style real headings inside forms.
+				sample = dom.createElement('span');
 				sample.textContent = editor._(label);
 				dom.appendChild(link, sample);
 				dom.appendChild(content, link);
@@ -1220,10 +1225,365 @@ var defaultCmds = {
 	},
 	// END_COMMAND
 
+	// START_COMMAND: BB codes
+	bbcode: {
+		exec: function (caller) {
+			showBbcodeMenu(this, caller);
+		},
+		tooltip: 'BB-codes'
+	},
+	// END_COMMAND
+
 	// this is here so that commands above can be removed
 	// without having to remove the , after the last one.
 	// Needed for IE.
 	ignore: {}
 };
+
+var BBCODE_ITEMS = [
+	{ kind: 'image', label: 'BB code image', code: '[image N]' },
+	{ kind: 'gallery', label: 'BB code gallery', code: '[gallery A B]' },
+	{ kind: 'fa', label: 'BB code icon', code: '[fa name]' },
+	{ kind: 'blog', label: 'BB code article', code: '[blog N]' },
+	{ kind: 'faq', label: 'BB code FAQ', code: '[faq]' },
+	{ kind: 'stats', label: 'BB code stats', code: '[stats]' }
+];
+
+/**
+ * @param {Object} editor
+ * @param {HTMLElement} caller
+ */
+function showBbcodeMenu(editor, caller) {
+	var content = dom.createElement('div');
+	var kinds = markers.enabled(editor.opts.markers);
+	var i;
+	var item;
+	var link;
+	var title;
+	var code;
+
+	content.className = 'sceditor-bbcode';
+
+	dom.on(content, 'click', 'a', function (e) {
+		var kind = dom.data(this, 'kind');
+
+		e.preventDefault();
+
+		if (kind === 'faq' ||
+				(kind === 'stats' && !currentStructure(editor, 'stats'))) {
+			insertBbcode(editor, kind);
+			editor.closeDropDown(true);
+			refocusStructure(editor);
+			return;
+		}
+
+		showBbcodeForm(editor, content, kind);
+	});
+
+	for (i = 0; i < BBCODE_ITEMS.length; i++) {
+		item = BBCODE_ITEMS[i];
+
+		if (!kinds[item.kind]) {
+			continue;
+		}
+
+		link = dom.createElement('a');
+		link.className = 'sceditor-bbcode-option';
+		link.href = '#';
+		dom.data(link, 'kind', item.kind);
+
+		title = dom.createElement('strong');
+		title.textContent = editor._(item.label);
+		code = dom.createElement('span');
+		code.textContent = item.code;
+
+		dom.appendChild(link, title);
+		dom.appendChild(link, code);
+		dom.appendChild(content, link);
+	}
+
+	editor.createDropDown(caller, 'bbcode', content);
+}
+
+/**
+ * @param {Object} editor
+ * @param {HTMLElement} content
+ * @param {string} kind
+ */
+function showBbcodeForm(editor, content, kind) {
+	content.innerHTML = '';
+
+	if (kind === 'image' || kind === 'blog' || kind === 'stats') {
+		appendBbcodeField(content, 'bbcode-number', editor._('Number:'));
+	} else if (kind === 'gallery') {
+		appendBbcodeField(content, 'bbcode-from', editor._('From:'));
+		appendBbcodeField(content, 'bbcode-to', editor._('To:'));
+	} else if (kind === 'fa') {
+		appendBbcodeField(content, 'bbcode-icon', editor._('Icon name:'));
+		appendBbcodeStyle(editor, content);
+	}
+
+	appendBbcodeInsert(editor, content, kind);
+}
+
+/**
+ * @param {HTMLElement} content
+ * @param {string} id
+ * @param {string} labelText
+ */
+function appendBbcodeField(content, id, labelText) {
+	var row = dom.createElement('div');
+	var label = dom.createElement('label');
+	var input = dom.createElement('input');
+
+	label.setAttribute('for', id);
+	label.textContent = labelText;
+	input.type = 'text';
+	input.id = id;
+	input.setAttribute('dir', 'ltr');
+
+	dom.appendChild(row, label);
+	dom.appendChild(row, input);
+	dom.appendChild(content, row);
+}
+
+/**
+ * @param {Object} editor
+ * @param {HTMLElement} content
+ */
+function appendBbcodeStyle(editor, content) {
+	var row = dom.createElement('div');
+	var label = dom.createElement('label');
+	var select = dom.createElement('select');
+	var styles = ['solid', 'regular', 'brands'];
+	var i;
+	var option;
+
+	label.setAttribute('for', 'bbcode-style');
+	label.textContent = editor._('Icon style:');
+	select.id = 'bbcode-style';
+
+	for (i = 0; i < styles.length; i++) {
+		option = dom.createElement('option');
+		option.value = styles[i];
+		option.textContent = styles[i];
+		dom.appendChild(select, option);
+	}
+
+	dom.appendChild(row, label);
+	dom.appendChild(row, select);
+	dom.appendChild(content, row);
+}
+
+/**
+ * @param {Object} editor
+ * @param {HTMLElement} content
+ * @param {string} kind
+ */
+function appendBbcodeInsert(editor, content, kind) {
+	var row = dom.createElement('div');
+	var button = dom.createElement('input');
+
+	button.type = 'button';
+	button.className = 'button';
+	button.value = editor._('Insert');
+	dom.appendChild(row, button);
+	dom.appendChild(content, row);
+
+	dom.on(button, 'click', function (e) {
+		e.preventDefault();
+
+		if (insertBbcode(editor, kind, content)) {
+			editor.closeDropDown(true);
+			refocusStructure(editor);
+		}
+	});
+}
+
+/**
+ * @param {Object} editor
+ * @param {string} kind
+ * @param {HTMLElement} [content]
+ * @return {boolean}
+ */
+var pendingStructureFocus = null;
+
+function insertBbcode(editor, kind, content) {
+	var box = currentStructure(editor, kind);
+	var html;
+
+	if (kind === 'faq' && box) {
+		markers.appendBeforeClose(
+			box,
+			'<p>[q]\u200B[/q]</p><p>[a]\u200B[/a]</p>'
+		);
+		refreshStructure(editor, box, '[q]');
+		pendingStructureFocus = { box: box, source: '[q]' };
+		return true;
+	}
+
+	if (kind === 'stats' && box) {
+		if (markers.statCount(box) >= 4) {
+			return false;
+		}
+
+		html = bbcodeHtml(editor, kind, content);
+
+		if (!html) {
+			return false;
+		}
+
+		markers.appendBeforeClose(box, html);
+		refreshStructure(
+			editor,
+			box,
+			(html.match(/\[stat [^\]]+\]/) || [''])[0]
+		);
+		pendingStructureFocus = {
+			box: box,
+			source: (html.match(/\[stat [^\]]+\]/) || [''])[0]
+		};
+		return true;
+	}
+
+	html = bbcodeHtml(editor, kind, content);
+
+	if (!html) {
+		return false;
+	}
+
+	editor.wysiwygEditorInsertHtml(html);
+
+	return true;
+}
+
+/**
+ * @param {Object} editor
+ * @param {string} kind
+ * @return {HTMLElement|null}
+ */
+function currentStructure(editor, kind) {
+	var range = editor.getRangeHelper().selectedRange();
+	var node = range && range.startContainer;
+
+	return node ? markers.structureFrom(node, kind) : null;
+}
+
+/**
+ * @param {Object} editor
+ * @param {HTMLElement} box
+ * @param {string} source
+ */
+function refreshStructure(editor, box, source) {
+	editor.getBody().dispatchEvent(new Event('input', { bubbles: true }));
+	markers.focusWritable(box, source);
+}
+
+/**
+ * @param {Object} editor
+ */
+function refocusStructure(editor) {
+	if (!pendingStructureFocus) {
+		return;
+	}
+
+	editor.focus();
+	markers.focusWritable(
+		pendingStructureFocus.box,
+		pendingStructureFocus.source
+	);
+	pendingStructureFocus = null;
+}
+
+/**
+ * @param {Object} editor
+ * @param {string} kind
+ * @param {HTMLElement} [content]
+ * @return {string}
+ */
+function bbcodeHtml(editor, kind, content) {
+	var number;
+	var from;
+	var to;
+	var name;
+	var style;
+
+	if (kind === 'faq') {
+		return '<p>[faq]</p>' +
+			'<p>[q]' + escape.entities(editor._('Question')) + '[/q]</p>' +
+			'<p>[a]' + escape.entities(editor._('Answer')) + '[/a]</p>' +
+			'<p>[/faq]</p>';
+	}
+
+	if (kind === 'stats' && !content) {
+		return '<p>[stats]</p>' +
+			'<p>[stat 100]' + escape.entities(editor._('Caption')) +
+			'[/stat]</p>' +
+			'<p>[stat 200]' + escape.entities(editor._('Caption')) +
+			'[/stat]</p>' +
+			'<p>[/stats]</p>';
+	}
+
+	if (kind === 'stats') {
+		number = markers.visibleStatValue(
+			dom.find(content, '#bbcode-number')[0].value
+		);
+
+		return number ? '<p>[stat ' + escape.entities(number) +
+			']\u200B[/stat]</p>' : '';
+	}
+
+	if (!content) {
+		return '';
+	}
+
+	if (kind === 'image' || kind === 'blog') {
+		number = readPositiveInt(
+			dom.find(content, '#bbcode-number')[0].value
+		);
+
+		return number ? '<p>[' + kind + ' ' + number + ']</p>' : '';
+	}
+
+	if (kind === 'gallery') {
+		from = readPositiveInt(dom.find(content, '#bbcode-from')[0].value);
+		to = readPositiveInt(dom.find(content, '#bbcode-to')[0].value);
+
+		if (!from || !to || from > to) {
+			return '';
+		}
+
+		return '<p>[gallery ' + from + ' ' + to + ']</p>';
+	}
+
+	if (kind === 'fa') {
+		name = String(dom.find(content, '#bbcode-icon')[0].value || '')
+			.trim()
+			.toLowerCase();
+		style = dom.find(content, '#bbcode-style')[0].value;
+
+		if (!/^[a-z0-9-]{1,64}$/.test(name)) {
+			return '';
+		}
+
+		if (style === 'regular' || style === 'brands') {
+			return '[fa ' + style + ' ' + name + ']';
+		}
+
+		return '[fa ' + name + ']';
+	}
+
+	return '';
+}
+
+/**
+ * @param {string} value
+ * @return {number}
+ */
+function readPositiveInt(value) {
+	var number = parseInt(value, 10);
+
+	return number > 0 ? number : 0;
+}
 
 export default defaultCmds;
