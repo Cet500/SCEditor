@@ -71,7 +71,7 @@ export default {
 	 * Marker kinds kept as one piece in the editor.
 	 * The saved HTML stays the marker string, for example [image 1].
 	 * The preview draws a placeholder for each enabled kind.
-	 * Kinds: image, gallery, fa, blog, faq, stats. Empty turns them all off.
+	 * Kinds: image, gallery, fa, blog, product, faq, stats. Empty disables all.
 	 *
 	 * Preview CSS restyles .sceditor-marker-image,
 	 * .sceditor-marker-gallery, .sceditor-marker-blog,
@@ -82,6 +82,8 @@ export default {
 	 * @type {string|Array<string>}
 	 */
 	markers: '',
+	productTypes: null,
+	productUrl: '',
 
 	/**
 	 * Colors should be comma separated and have a bar | to signal a new

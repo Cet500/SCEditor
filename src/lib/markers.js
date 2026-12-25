@@ -16,18 +16,19 @@ var STATS_RE = /^\[\s*(\/?)\s*stats\s*\]/i;
 var STAT_CLOSE_RE = /^\[\s*\/\s*stat\s*\]/i;
 var STAT_OPEN_RE = /^\[\s*stat\s+([^\]]+?)\s*\]/i;
 var KIND_RE =
-	/^\[\s*\/?\s*(image|gallery|blog|fa|faq|stats|stat|question|answer|q|a)\b/i;
+	/^\[\s*\/?\s*(image|gallery|blog|product|fa|faq|stats|stat|question|answer|q|a)\b/i;
 
 var PARSERS = {
 	image: parseImage,
 	gallery: parseGallery,
 	blog: parseBlog,
+	product: parseProduct,
 	fa: parseFa,
 	faq: parseFaq,
 	stats: parseStats
 };
 
-var ORDER = ['gallery', 'image', 'blog', 'fa', 'faq', 'stats'];
+var ORDER = ['gallery', 'image', 'blog', 'product', 'fa', 'faq', 'stats'];
 
 /**
  * Neutral placeholder rules. A preview bundle overrides them.
@@ -36,7 +37,7 @@ var ORDER = ['gallery', 'image', 'blog', 'fa', 'faq', 'stats'];
 export var placeholderCss =
 	'.sceditor-marker-image,' +
 	'.sceditor-marker-gallery,' +
-	'.sceditor-marker-blog{' +
+	'.sceditor-marker-product,.sceditor-marker-blog{' +
 	'display:block;box-sizing:border-box;margin:1em 0;padding:1.25em 1em;' +
 	'border:1px dashed currentColor;border-radius:6px;text-align:center;' +
 	'font-family:Consolas,"Courier New",monospace}' +
@@ -1093,6 +1094,17 @@ function parseGallery(slice) {
  * @param {string} slice
  * @return {Object|null}
  */
+function parseProduct(slice) {
+	var match = /^\[\s*product\s+([a-z_]\w*\.[a-z_]\w*)\s+([1-9]\d{0,18})\s*\]/i.exec(slice);
+
+	return match && {
+		raw: match[0],
+		kind: 'product',
+		source: '[product ' + match[1].toLowerCase() + ' ' + match[2] + ']',
+		num: match[1].toLowerCase() + ' ' + match[2]
+	};
+}
+
 function parseBlog(slice) {
 	var match = BLOG_RE.exec(slice);
 
@@ -2874,7 +2886,7 @@ function caretInsideItem(node, open, close) {
 function hasEnabled(kinds) {
 	return !!(kinds && (
 		kinds.image || kinds.gallery || kinds.fa || kinds.blog ||
-		kinds.faq || kinds.stats
+		kinds.product || kinds.faq || kinds.stats
 	));
 }
 

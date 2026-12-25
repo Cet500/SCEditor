@@ -691,7 +691,7 @@
 		function formatMarkerBlock(source, indent) {
 			var tokenRe = new RegExp(
 				'\\[\\s*(\\/?)\\s*(faq|stats|question|answer|' +
-					'q|a|stat|image|gallery|blog|fa)\\b[^\\]]*\\]' +
+					'q|a|stat|image|gallery|blog|product|fa)\\b[^\\]]*\\]' +
 					'|<br\\s*\\/?>',
 				'ig'
 			);

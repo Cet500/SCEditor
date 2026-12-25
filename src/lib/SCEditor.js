@@ -10,6 +10,7 @@ import _tmpl from './templates.js';
 import * as escape from './escape.js';
 import * as browser from './browser.js';
 import { highlightSource } from './sourceHighlight.js';
+import { productPicker, productPreview } from './productPicker.js';
 import * as markers from './markers.js';
 import DOMPurify from 'dompurify';
 
@@ -1388,6 +1389,20 @@ export default function SCEditor(original, userOptions) {
 				markers.removeItem(e.target);
 			} else if (e.target.matches('[data-sceditor-marker^="[stat "]')) {
 				markers.editStat(e.target, base._('Edit value'));
+			}
+		});
+		dom.on(wysiwygBody, 'dblclick', function (e) {
+			var button = editorContainer.querySelector(
+				'.sceditor-button-bbcode'
+			);
+			var content;
+
+			if (button &&
+					e.target.matches('[data-sceditor-marker^="[product "]')) {
+				e.preventDefault();
+				content = dom.createElement('div');
+				productPicker(base, content, e.target);
+				base.createDropDown(button, 'bbcode', content);
 			}
 		});
 		dom.on(wysiwygBody, 'beforeinput', function (e) {
@@ -3055,6 +3070,7 @@ export default function SCEditor(original, userOptions) {
 		doc.body.innerHTML = sanitize(
 			markers.placeholders(html || '', activeMarkerKinds())
 		);
+		productPreview(base, doc, sanitize);
 		dom.on(doc, 'keydown', handleKeyDown);
 	}
 

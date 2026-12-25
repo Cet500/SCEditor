@@ -8,7 +8,7 @@
  * @return {string} HTML safe to assign to innerHTML
  */
 var MARKER_RE = new RegExp(
-	'\\[\\s*\\/?\\s*(image|gallery|blog|fa|faq|stats|stat|' +
+	'\\[\\s*\\/?\\s*(image|gallery|blog|product|fa|faq|stats|stat|' +
 		'question|answer|q|a)\\b[^\\]]*\\]',
 	'gi'
 );

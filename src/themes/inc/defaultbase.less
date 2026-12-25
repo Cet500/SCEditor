@@ -380,6 +380,30 @@ div.sceditor-dropdown div {
 		.sceditor-heading-option[data-tag="h5"] > span { font-size: 14px; }
 		.sceditor-heading-option[data-tag="h6"] > span { font-size: 13px; }
 
+		.sceditor-products {
+			width: min(320px, 75vw);
+			select, input[type=text], button {
+				display: block;
+				box-sizing: border-box;
+				width: 100%;
+				height: auto;
+				padding: 8px;
+				margin: 0 0 4px;
+				color: #222;
+				background: white;
+				font: 14px/1.35 sans-serif;
+			}
+			div:last-child { max-height: 220px; overflow-y: auto; }
+			button {
+				text-align: left;
+				white-space: normal;
+				cursor: pointer;
+				border: 0;
+				border-bottom: 1px solid #ddd;
+				&:hover, &:focus { background: #e4f2fb; }
+			}
+		}
+
 		.sceditor-bbcode-option strong {
 			display: block;
 			font-size: 13px;

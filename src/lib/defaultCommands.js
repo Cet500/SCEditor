@@ -1,6 +1,7 @@
 import * as dom from './dom.js';
 import * as utils from './utils.js';
 import * as escape from './escape.js';
+import { productPicker } from './productPicker.js';
 import * as markers from './markers.js';
 import _tmpl from './templates.js';
 
@@ -1244,6 +1245,7 @@ var BBCODE_ITEMS = [
 	{ kind: 'image', label: 'BB code image', code: '[image N]' },
 	{ kind: 'gallery', label: 'BB code gallery', code: '[gallery A B]' },
 	{ kind: 'fa', label: 'BB code icon', code: '[fa name]' },
+	{ kind: 'product', label: 'Product', code: '[product app.model N]' },
 	{ kind: 'blog', label: 'BB code article', code: '[blog N]' },
 	{ kind: 'faq', label: 'BB code FAQ', code: '[faq]' },
 	{ kind: 'stats', label: 'BB code stats', code: '[stats]' }
@@ -1277,6 +1279,10 @@ function showBbcodeMenu(editor, caller) {
 			return;
 		}
 
+		if (kind === 'product') {
+			productPicker(editor, content);
+			return;
+		}
 		showBbcodeForm(editor, content, kind);
 	});
 

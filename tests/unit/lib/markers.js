@@ -398,3 +398,19 @@ QUnit.test('expand() keeps a formatted faq question',
 		);
 	}
 );
+
+
+QUnit.test('product references stay atomic and preserve the model and id', function (assert) {
+	var root = document.createElement('div');
+	var enabled = markers.enabled('product');
+	var source = '[product catalog.product 17]';
+
+	root.innerHTML = '<p>' + source + '</p><pre>' + source + '</pre>';
+	markers.protect(root, enabled);
+	assert.strictEqual(root.querySelectorAll('[data-sceditor-marker]').length, 1);
+	assert.strictEqual(root.querySelector('span').getAttribute('data-sceditor-marker'), source);
+	markers.expand(root);
+	assert.strictEqual(root.querySelector('p').textContent, source);
+	assert.ok(markers.placeholders(source, enabled).includes('sceditor-marker-product'));
+	assert.strictEqual(markers.placeholders(source, {}), source);
+});
